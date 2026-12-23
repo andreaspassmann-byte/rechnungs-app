@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rechnungen">
+<meta name="color-scheme" content="light dark">
+<title>Rechnungen</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header>
+  <h1>Rechnungen</h1>
+  <button id="einstellungen" class="leise">Einstellungen</button>
+</header>
+
+<main>
+  <section class="aufnahme" aria-label="Neue Rechnung">
+    <label class="knopf haupt">Rechnung fotografieren<input type="file" id="kamera" accept="image/*" capture="environment"></label>
+    <label class="knopf">Bild oder PDF wählen<input type="file" id="datei" accept="image/*,application/pdf" multiple></label>
+    <button id="manuell" class="leise">Von Hand eintragen</button>
+  </section>
+
+  <div id="ablage" class="ablage" role="status" hidden>
+    <span>Gespeichert. Tabelle und Beleg jetzt ablegen?</span>
+    <button id="ablageKnopf" class="haupt">Ablegen</button>
+    <button id="ablageZu" class="leise">Später</button>
+  </div>
+  <p id="hinweis" class="hinweis" role="status" hidden></p>
+
+  <dl id="summen" class="summen" hidden></dl>
+
+  <div class="leiste" id="leiste" hidden>
+    <input type="search" id="suche" placeholder="Name suchen" aria-label="Name suchen">
+    <button id="excel">Tabelle ablegen</button>
+    <button id="abgleich" hidden>Synchronisieren</button>
+  </div>
+  <p id="stand" class="klein" role="status" hidden></p>
+  <div id="filter" class="filter" role="group" aria-label="Rechnungen filtern" hidden></div>
+  <ul id="liste" class="liste"></ul>
+  <p id="keine" class="leer" hidden>Keine Rechnung in dieser Auswahl.</p>
+  <p id="leer" class="leer">Noch keine Rechnung erfasst. Fotografiere die erste Rechnung möglichst gerade und bei gutem Licht.</p>
+</main>
+
+<dialog id="formDialog" aria-labelledby="formTitel">
+  <form id="form" novalidate>
+    <h2 id="formTitel">Rechnung prüfen</h2>
+    <div id="lesen" class="lesen" hidden><span id="lesenText"></span><progress id="balken" max="1" value="0"></progress></div>
+    <div id="vorschau" class="vorschau"></div>
+    <p id="formHinweis" class="hinweis" role="alert" hidden></p>
+    <label>Rechnungssteller<input id="name" list="namen" autocomplete="off" required></label>
+    <div id="vorschlaege" class="vorschlaege" aria-label="Weitere Treffer im Briefkopf"></div>
+    <datalist id="namen"></datalist>
+    <div class="paar">
+      <label>Rechnungsdatum<input id="datum" type="date"></label>
+      <label>Zu zahlen bis<input id="faellig" type="date"></label>
+    </div>
+    <p id="zielHinweis" class="klein" hidden></p>
+    <label>Rechnungsbetrag in €<input id="betrag" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    <div class="paar">
+      <label><span id="kasseText"></span><input id="kasse" inputmode="decimal" autocomplete="off" placeholder="noch offen"></label>
+      <label id="beihilfeFeld"><span id="beihilfeText"></span><input id="beihilfe" inputmode="decimal" autocomplete="off" placeholder="noch offen"></label>
+    </div>
+    <p class="eigen">Eigenanteil <output id="eigen"></output></p>
+    <div class="bezahlt">
+      <label class="haken"><input id="bezahltHaken" type="checkbox"> Von mir bezahlt</label>
+      <label id="bezahltFeld" hidden>Bezahlt am<input id="bezahlt" type="date"></label>
+    </div>
+    <div class="aktionen">
+      <button type="submit" class="haupt">Speichern</button>
+      <button type="button" data-zu>Abbrechen</button>
+      <button type="button" id="teilen"></button>
+      <button type="button" id="loeschen" class="gefahr">Löschen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="einDialog" aria-labelledby="einTitel">
+  <form id="einForm" novalidate>
+    <h2 id="einTitel">Einstellungen</h2>
+    <p id="willkommen">Fotografiere deine Arztrechnungen, die App liest die Werte aus und führt eine Excel-Tabelle. Lege zuerst fest, wer erstattet und wo die Dateien liegen sollen. Beides lässt sich später ändern.</p>
+    <p id="homeHinweis" class="hinweis" hidden>Auf iPhone und iPad zuerst in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen und die App von dort öffnen. Sie speichert dort getrennt von Safari.</p>
+    <h3>Wer erstattet?</h3>
+    <label>Krankenversicherung<input id="kasseName" autocomplete="off" maxlength="40"></label>
+    <label class="haken"><input id="zweiteHaken" type="checkbox"> Zweite Stelle, zum Beispiel Beihilfe</label>
+    <label id="zweiteFeld" hidden>Name der zweiten Stelle<input id="zweiteName" autocomplete="off" maxlength="40"></label>
+    <h3>Wo sollen die Dateien liegen?</h3>
+    <label class="wahl"><input type="radio" name="ort" value="teilen"><span><b>Selbst ablegen</b>Nach dem Speichern wählst du im Teilen-Menü den Ort, zum Beispiel iCloud Drive, OneDrive oder Google Drive. Am Computer landet alles in „Downloads“.</span></label>
+    <label class="wahl"><input type="radio" name="ort" value="ordner" id="ortOrdner"><span><b>Fester Ordner, automatisch</b>Die Tabelle wird bei jeder Änderung aktualisiert. Auch ein Ordner in OneDrive, iCloud Drive oder Dropbox ist möglich.<em id="ordnerFehlt">Geht nur in Chrome oder Edge am Computer.</em></span></label>
+    <div id="ordnerTeil" class="teil" hidden><button type="button" id="ordnerWahl">Ordner wählen</button> <span id="ordnerName"></span></div>
+    <label class="wahl"><input type="radio" name="ort" value="github"><span><b>Eigenes GitHub-Konto, automatisch</b>Für Geübte: gleicht Handy und Computer über ein privates Repository ab.</span></label>
+    <div id="githubTeil" class="teil" hidden>
+      <ol>
+        <li><a href="https://github.com/new?name=rechnungen-daten&visibility=private" target="_blank" rel="noopener">Repository anlegen</a> und auf „Private“ stellen.</li>
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Schlüssel erstellen</a>: „Only select repositories“ mit diesem Repository wählen und unter „Permissions“ den Eintrag „Contents“ auf „Read and write“ stellen.</li>
+      </ol>
+      <label>Repository<input id="repo" placeholder="benutzername/rechnungen-daten" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label>Schlüssel<input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    </div>
+    <div id="sicherungTeil">
+      <h3>Sicherung</h3>
+      <p class="klein oben">Enthält alle eingetragenen Werte, aber keine Belege. Damit ziehst du auf ein anderes Gerät um.</p>
+      <div class="aktionen unten"><button type="button" id="sicherung">Sicherung speichern</button><label class="knopf">Sicherung einlesen<input type="file" id="einlesen" accept=".json,application/json"></label></div>
+    </div>
+    <p class="klein oben">Rechnungen und Belege werden auf deinem Gerät gelesen und nur an den gewählten Ort geschrieben. Der Betreiber der Seite bekommt sie nicht. Für die Texterkennung lädt die App Programmteile von jsdelivr.net.</p>
+    <p id="einHinweis" class="hinweis" role="alert" hidden></p>
+    <div class="aktionen">
+      <button type="submit" class="haupt" id="einSpeichern">Speichern</button>
+      <button type="button" data-zu id="einZu">Schließen</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
