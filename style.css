@@ -66,3 +66,9 @@ label.wahl{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--l
 .wahl input{width:20px;height:20px;min-height:0;margin:2px 0 0;padding:0;flex:none;-webkit-appearance:radio;appearance:auto;accent-color:var(--blau)}
 .wahl b{display:block;color:var(--tinte);font-size:1rem}.wahl em{display:block;font-style:normal;font-weight:600}
 .teil{padding:4px 0 12px}
+.ansehen{width:100%;margin-bottom:14px}
+dialog.beleg{width:min(900px,100%)}
+.belegKopf{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:0;left:0;z-index:1;background:var(--blatt);padding-bottom:12px}.belegKopf h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.belegSeiten>div{border:1px solid var(--linie);border-radius:6px;margin-bottom:12px;overflow:auto;cursor:zoom-in;background:#fff}
+.belegSeiten canvas,.belegSeiten img{display:block;width:100%;height:auto}
+.belegSeiten .gross{cursor:zoom-out}.belegSeiten .gross>*{width:250%;max-width:none}

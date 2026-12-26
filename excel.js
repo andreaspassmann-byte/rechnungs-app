@@ -1,5 +1,5 @@
 // Erzeugt eine .xlsx-Datei ohne fremde Bibliothek (unkomprimiertes ZIP mit Excel-XML).
-import { stellen } from './konfig.js?v=1';
+import { stellen } from './konfig.js?v=2';
 const enc = new TextEncoder();
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc32 = b => { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };

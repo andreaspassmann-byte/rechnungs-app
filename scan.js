@@ -112,10 +112,29 @@ function bildLaden(datei) {
   });
 }
 
-async function pdfLesen(datei, status, vorschau, kopf) {
+async function pdfOeffnen(data) {
   const pdfjs = await import(PDFJS + 'pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
-  const doc = await pdfjs.getDocument({ data: await datei.arrayBuffer(), isEvalSupported: false }).promise;
+  return pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+}
+
+/** Zeigt einen gespeicherten Beleg Seite für Seite; zeige() gibt false zurück, wenn nicht mehr gebraucht. */
+export async function belegZeigen(puffer, istPdf, zeige) {
+  if (!istPdf) { zeige(await bildLaden(new Blob([puffer], { type: 'image/jpeg' }))); return; }
+  const doc = await pdfOeffnen(puffer.slice(0)); // Kopie: pdf.js gibt den Speicher an seinen Worker ab
+  try {
+    for (let n = 1; n <= doc.numPages; n++) {
+      const seite = await doc.getPage(n), grund = seite.getViewport({ scale: 1 });
+      const ansicht = seite.getViewport({ scale: 1600 / Math.max(grund.width, grund.height * .7) });
+      const c = leinwand(ansicht.width, ansicht.height);
+      await seite.render({ canvasContext: c.getContext('2d'), viewport: ansicht }).promise;
+      if (zeige(c) === false) return;
+    }
+  } finally { doc.destroy(); }
+}
+
+async function pdfLesen(datei, status, vorschau, kopf) {
+  const doc = await pdfOeffnen(await datei.arrayBuffer());
   const texte = [];
   for (let n = 1; n <= Math.min(doc.numPages, 10); n++) {
     const seite = await doc.getPage(n);

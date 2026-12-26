@@ -54,3 +54,16 @@ export async function belegHochladen(cfg, name, puffer) {
   try { await api(cfg, `/contents/belege/${name}`, { message: 'Beleg hinzugefügt', content: b64(new Uint8Array(puffer)) }); }
   catch (e) { if (e.status !== 422) throw e; } // 422: liegt schon dort
 }
+
+/** Holt einen Beleg zurück, der auf diesem Gerät fehlt; null, wenn er auch dort nicht liegt. */
+export async function belegLaden(cfg, name) {
+  let r;
+  try {
+    r = await fetch(`https://api.github.com/repos/${cfg.repo}/contents/belege/${name}`, {
+      cache: 'no-store', headers: { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github.raw+json' },
+    });
+  } catch { throw new Error('Der Beleg liegt nicht auf diesem Gerät und GitHub ist gerade nicht erreichbar.'); }
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Der Beleg konnte nicht von GitHub geladen werden (Fehler ${r.status}).`);
+  return r.arrayBuffer();
+}

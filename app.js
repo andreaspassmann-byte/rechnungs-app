@@ -1,13 +1,13 @@
-import { rechnungLesen, betragLesen, istRezept } from './parser.js?v=1';
-import { einstellungen, einstellungenSpeichern, eingerichtet, stellen } from './konfig.js?v=1';
-import * as ordner from './ordner.js?v=1';
-import { excelErzeugen, ampel, fehlend, eigen } from './excel.js?v=1';
-import { abgleichen, zusammenfuehren, belegHochladen } from './github.js?v=1';
-import { dateienLesen, ziffernLesen } from './scan.js?v=1';
-import { merken, holen, entfernen, wartende, belegeErstellen } from './belege.js?v=1';
+import { rechnungLesen, betragLesen, istRezept } from './parser.js?v=2';
+import { einstellungen, einstellungenSpeichern, eingerichtet, stellen } from './konfig.js?v=2';
+import * as ordner from './ordner.js?v=2';
+import { excelErzeugen, ampel, fehlend, eigen } from './excel.js?v=2';
+import { abgleichen, zusammenfuehren, belegHochladen, belegLaden } from './github.js?v=2';
+import { dateienLesen, ziffernLesen, belegZeigen } from './scan.js?v=2';
+import { merken, holen, entfernen, wartende, belegeErstellen } from './belege.js?v=2';
 
 const $ = id => document.getElementById(id);
-const VERSION = 1;
+const VERSION = 2;
 const EXCEL_FORM = 1; // hochzählen, wenn sich der Aufbau der Tabelle ändert: sie wird dann einmal neu erzeugt
 const DATEN = 'rechnungen.daten', GITHUB = 'rechnungen.github', HOCHGELADEN = 'rechnungen.hochgeladen', EXCEL_STAND = 'rechnungen.excelForm';
 const euro = n => n == null ? 'offen' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
@@ -102,7 +102,7 @@ function oeffnen(r) {
   aktuell = r ?? null; quellen = []; erkannt = ''; $('vorschlaege').replaceChildren(); scanNr++; warnungFuer = '';
   $('formTitel').textContent = r ? 'Rechnung bearbeiten' : 'Neue Rechnung';
   $('loeschen').hidden = !r;
-  $('teilen').hidden = !r?.belege?.length;
+  $('teilen').hidden = $('ansehen').hidden = !r?.belege?.length;
   $('loeschen').textContent = 'Löschen';
   $('vorschau').replaceChildren(); $('lesen').hidden = true;
   zeige($('formHinweis')); zeige($('zielHinweis'));
@@ -211,6 +211,47 @@ $('datei').onchange = e => scannen(e.target);
 $('manuell').onclick = () => oeffnen();
 $('suche').oninput = zeichnen;
 document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+/* ---------- Beleg ansehen ---------- */
+let ansichtNr = 0;
+async function belegHolen(n) {
+  const da = await holen(n).catch(() => null), cfg = laden(GITHUB);
+  if (da || !cfg) return da;
+  const puffer = await belegLaden(cfg, n);
+  if (puffer) try {
+    await merken(n, puffer); // fürs nächste Mal, auch ohne Internet
+    localStorage.setItem(HOCHGELADEN, JSON.stringify([...new Set([...laden(HOCHGELADEN, []), n])]));
+  } catch (e) { console.error(e); }
+  return puffer;
+}
+$('ansehen').onclick = async () => {
+  const r = aktuell, nr = ++ansichtNr, gilt = () => nr === ansichtNr && $('belegDialog').open;
+  $('belegTitel').textContent = r.name; $('belegSeiten').replaceChildren();
+  zeige($('belegHinweis'), 'Beleg wird geladen …');
+  $('belegDialog').showModal();
+  let fehlt = 0;
+  try {
+    for (const n of r.belege) {
+      const puffer = await belegHolen(n);
+      if (!gilt()) return;
+      if (!puffer) { fehlt++; continue; }
+      await belegZeigen(puffer, n.endsWith('.pdf'), seite => {
+        if (!gilt()) return false;
+        const k = document.createElement('div'); k.tabIndex = 0; k.setAttribute('role', 'button');
+        k.onkeydown = ev => { if (ev.key === 'Enter') k.click(); };
+        k.setAttribute('aria-label', `Seite ${$('belegSeiten').children.length + 1}, antippen zum Vergrößern`);
+        k.onclick = () => k.classList.toggle('gross');
+        k.append(seite); $('belegSeiten').append(k); zeige($('belegHinweis'));
+      });
+      if (!gilt()) return;
+    }
+    if (fehlt) zeige($('belegHinweis'), laden(GITHUB) ? 'Ein Beleg wurde weder auf diesem Gerät noch auf GitHub gefunden.' : 'Der Beleg liegt nicht auf diesem Gerät. Du findest ihn dort, wo du ihn abgelegt hast.');
+  } catch (e) {
+    console.error(e);
+    if (gilt()) zeige($('belegHinweis'), /[Bb]eleg/.test(e.message) ? e.message : 'Der Beleg kann nicht angezeigt werden. Prüfe die Internetverbindung und versuche es noch einmal.');
+  }
+};
+$('belegDialog').onclose = () => { ansichtNr++; $('belegSeiten').replaceChildren(); };
 
 /* ---------- Excel und Belege von Hand ablegen (Teilen-Menü oder Download) ---------- */
 let letzte = null;
