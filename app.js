@@ -1,13 +1,14 @@
-import { rechnungLesen, betragLesen, istRezept } from './parser.js?v=2';
-import { einstellungen, einstellungenSpeichern, eingerichtet, stellen } from './konfig.js?v=2';
-import * as ordner from './ordner.js?v=2';
-import { excelErzeugen, ampel, fehlend, eigen } from './excel.js?v=2';
-import { abgleichen, zusammenfuehren, belegHochladen, belegLaden } from './github.js?v=2';
-import { dateienLesen, ziffernLesen, belegZeigen } from './scan.js?v=2';
-import { merken, holen, entfernen, wartende, belegeErstellen } from './belege.js?v=2';
+import { rechnungLesen, betragLesen, istRezept } from './parser.js?v=3';
+import { personFinden } from './personen.js?v=3';
+import { einstellungen, einstellungenSpeichern, eingerichtet, stellen, namenLesen } from './konfig.js?v=3';
+import * as ordner from './ordner.js?v=3';
+import { excelErzeugen, ampel, fehlend, eigen } from './excel.js?v=3';
+import { abgleichen, zusammenfuehren, belegHochladen, belegLaden } from './github.js?v=3';
+import { dateienLesen, ziffernLesen, belegZeigen } from './scan.js?v=3';
+import { merken, holen, entfernen, wartende, belegeErstellen } from './belege.js?v=3';
 
 const $ = id => document.getElementById(id);
-const VERSION = 2;
+const VERSION = 3;
 const EXCEL_FORM = 1; // hochzählen, wenn sich der Aufbau der Tabelle ändert: sie wird dann einmal neu erzeugt
 const DATEN = 'rechnungen.daten', GITHUB = 'rechnungen.github', HOCHGELADEN = 'rechnungen.hochgeladen', EXCEL_STAND = 'rechnungen.excelForm';
 const euro = n => n == null ? 'offen' : n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
@@ -20,7 +21,7 @@ function zahlung(r) {
 }
 const laden = (k, sonst) => JSON.parse(localStorage.getItem(k) ?? 'null') ?? sonst;
 const automatisch = () => einstellungen().ort !== 'teilen';
-const excelForm = () => JSON.stringify([EXCEL_FORM, stellen()]);
+const excelForm = () => JSON.stringify([EXCEL_FORM, stellen(), einstellungen().personen]);
 
 const holeAlle = () => laden(DATEN, []);
 const aktive = (alle = holeAlle()) => alle.filter(r => !r.geloescht).sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? '') || (a.id < b.id ? 1 : -1));
@@ -31,7 +32,7 @@ function zeige(el, text) { el.textContent = text ?? ''; el.hidden = !text; }
 
 // Filter passend zur Ampel; null zeigt alle
 const FILTER = [['Alle', null], ['Nicht bezahlt', 2, 'rot'], ['Geld fehlt', 1, 'gelb'], ['Erledigt', 0, 'gruen']];
-let stufe = null;
+let stufe = null, wer = null; // wer: null alle, '' ohne Zuordnung
 function filterZeichnen(rechnungen) {
   FILTER.forEach(([titel, wert, farbe], i) => {
     let k = $('filter').children[i];
@@ -47,9 +48,21 @@ function filterZeichnen(rechnungen) {
   });
 }
 
+/** Eingetragene Personen und solche, die nur noch an früheren Rechnungen stehen. */
+const allePersonen = alle => [...new Set([...einstellungen().personen, ...alle.map(r => r.person).filter(Boolean)])];
+function personenZeichnen(alle) {
+  const namen = allePersonen(alle), ohne = alle.some(r => !r.person);
+  if (wer === '' && !ohne || wer && !namen.includes(wer) || !namen.length) wer = null;
+  $('werFeld').hidden = !alle.length || !namen.length;
+  $('werFilter').replaceChildren(...[['Alle Personen', null], ...namen.map(p => [p, p]), ...(ohne ? [['Ohne Person', '']] : [])].map(([titel, wert]) => {
+    const o = new Option(titel, wert == null ? 'alle' : `=${wert}`); o.selected = wer === wert; return o;
+  }));
+}
+
 function zeichnen() {
   const alle = aktive(), filter = $('suche').value.trim().toLowerCase();
-  const gesucht = alle.filter(r => r.name.toLowerCase().includes(filter));
+  personenZeichnen(alle);
+  const gesucht = alle.filter(r => r.name.toLowerCase().includes(filter) && (wer == null || (r.person ?? '') === wer));
   const sichtbar = gesucht.filter(r => stufe == null || ampel(r) === stufe);
   filterZeichnen(gesucht);
   $('filter').hidden = !alle.length; $('keine').hidden = !alle.length || !!sichtbar.length;
@@ -76,7 +89,8 @@ function zeichnen() {
     }
     const [art, text] = zahlung(r), st = document.createElement('p');
     st.className = 'zahlung ' + art; st.textContent = text;
-    k.append(kopf, werte, st); k.onclick = () => oeffnen(r); li.append(k); return li;
+    if (r.person) { const p = document.createElement('p'); p.className = 'person'; p.textContent = `Für ${r.person}`; k.append(kopf, p, werte, st); }
+    else k.append(kopf, werte, st); k.onclick = () => oeffnen(r); li.append(k); return li;
   }));
   $('namen').replaceChildren(...[...new Set(alle.map(r => r.name))].map(n => new Option(n, n)));
   const auto = automatisch();
@@ -90,7 +104,21 @@ function zeichnen() {
 /* ---------- Formular ---------- */
 const alsText = n => n == null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, useGrouping: false });
 
+const personWahl = () => document.querySelector('[name=person]:checked')?.value ?? '';
+const personSetzen = p => document.querySelectorAll('[name=person]').forEach(x => { x.checked = x.value === p; });
+function personenKnoepfe(dazu) {
+  const namen = [...new Set([...einstellungen().personen, ...(dazu ? [dazu] : [])])];
+  $('personenFeld').hidden = !namen.length;
+  $('personen').replaceChildren(...namen.map(p => {
+    const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span');
+    i.type = 'radio'; i.name = 'person'; i.value = p; s.textContent = p; l.append(i, s); return l;
+  }));
+  // Bei nur einer Person gibt es nichts zu wählen
+  personSetzen(dazu || (namen.length === 1 ? namen[0] : ''));
+}
+
 function fuellen(r) {
+  personenKnoepfe(r.person);
   for (const f of ['name', 'datum', 'faellig']) $(f).value = r[f] ?? '';
   for (const f of ['betrag', 'kasse', 'beihilfe']) $(f).value = alsText(r[f]);
   eigenZeigen();
@@ -136,10 +164,12 @@ async function scannen(input) {
     }));
     // Was inzwischen von Hand eingetragen wurde, bleibt stehen.
     for (const f of ['name', 'datum', 'faellig']) if (!$(f).value && e[f]) $(f).value = e[f];
+    if (!personWahl()) personSetzen(personFinden(text, einstellungen().personen));
     if (!$('betrag').value) $('betrag').value = alsText(e.betrag);
     eigenZeigen();
     if (e.faelligTage) zeige($('zielHinweis'), `Zahlungsziel berechnet: Rechnungsdatum plus ${e.faelligTage} Tage.`);
     const fehlt = [['name', 'Rechnungssteller'], ['datum', 'Rechnungsdatum'], ['betrag', 'Rechnungsbetrag'], ...(e.rezept ? [] : [['faellig', 'Zahlungsziel']])].filter(([f]) => !$(f).value).map(x => x[1]);
+    if (!$('personenFeld').hidden && !personWahl()) fehlt.unshift('Person');
     if (e.rezept) zeige($('formHinweis'), `Apotheken-Rezept erkannt. ${$('betrag').value ? 'Bitte den Betrag mit dem Rezept vergleichen.' : 'Den Betrag (oft von Hand geschrieben) bitte selbst eintragen.'}${fehlt.filter(f => f !== 'Rechnungsbetrag').length ? ` Außerdem fehlt: ${fehlt.filter(f => f !== 'Rechnungsbetrag').join(', ')}.` : ''}`);
     else zeige($('formHinweis'), e.arztFehlt ? `Abrechnungsstelle ${e.erkannt} erkannt, aber nicht der Arzt. Bitte beim Rechnungssteller ergänzen und die übrigen Werte prüfen.` : fehlt.length ? `Nicht erkannt: ${fehlt.join(', ')}. Bitte ergänzen und die übrigen Werte prüfen.` : 'Bitte die erkannten Werte mit der Rechnung vergleichen.');
   } catch (e) {
@@ -164,6 +194,10 @@ $('form').onsubmit = async ev => {
   if (aktuell?.erkannt || erkannt) r.erkannt = aktuell?.erkannt || erkannt;
   if (aktuell?.belege) r.belege = aktuell.belege;
   if (!r.name) { zeige($('formHinweis'), 'Bitte den Rechnungssteller eintragen.'); return $('name').focus(); }
+  if (!$('personenFeld').hidden) {
+    r.person = personWahl();
+    if (!r.person) { zeige($('formHinweis'), 'Bitte auswählen, für wen die Rechnung ist.'); return document.querySelector('[name=person]').focus(); }
+  }
   for (const [f, t] of [['betrag', 'Rechnungsbetrag'], ...stellen().map(([f, n]) => [f, `Betrag „${n}“`])]) {
     r[f] = betragLesen($(f).value);
     if (r[f] == null && ($(f).value.trim() || f === 'betrag')) { zeige($('formHinweis'), `Bitte den ${t} als Zahl eintragen, zum Beispiel 123,45.`); return $(f).focus(); }
@@ -210,6 +244,7 @@ $('kamera').onchange = e => scannen(e.target);
 $('datei').onchange = e => scannen(e.target);
 $('manuell').onclick = () => oeffnen();
 $('suche').oninput = zeichnen;
+$('werFilter').onchange = () => { const w = $('werFilter').value; wer = w === 'alle' ? null : w.slice(1); zeichnen(); };
 document.querySelectorAll('[data-zu]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
 /* ---------- Beleg ansehen ---------- */
@@ -362,6 +397,7 @@ async function einstellungenOeffnen() {
   $('willkommen').hidden = !neu;
   const iphone = /iPhone|iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   $('homeHinweis').hidden = !iphone || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  $('personenNamen').value = e.personen.join(', ');
   $('kasseName').value = e.kasse; $('zweiteHaken').checked = !!e.beihilfe; $('zweiteName').value = e.beihilfe || 'Beihilfe'; $('zweiteFeld').hidden = !e.beihilfe;
   $('ortOrdner').disabled = !ordner.moeglich; $('ordnerFehlt').hidden = ordner.moeglich;
   document.querySelector(`[name=ort][value=${e.ort}]`).checked = true;
@@ -380,7 +416,7 @@ $('ordnerWahl').onclick = async () => {
 $('einDialog').oncancel = ev => { if (!eingerichtet()) ev.preventDefault(); };
 $('einForm').onsubmit = async ev => {
   ev.preventDefault();
-  const e = { kasse: $('kasseName').value.trim() || 'Krankenversicherung', beihilfe: $('zweiteHaken').checked ? $('zweiteName').value.trim() || 'Beihilfe' : '', ort: ortGewaehlt() };
+  const e = { kasse: $('kasseName').value.trim() || 'Krankenversicherung', beihilfe: $('zweiteHaken').checked ? $('zweiteName').value.trim() || 'Beihilfe' : '', personen: namenLesen($('personenNamen').value), ort: ortGewaehlt() };
   const knopf = $('einSpeichern');
   knopf.disabled = true;
   try {

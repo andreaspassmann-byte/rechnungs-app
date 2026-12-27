@@ -13,7 +13,7 @@
 <title>Rechnungen</title>
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
@@ -43,6 +43,7 @@
     <button id="abgleich" hidden>Synchronisieren</button>
   </div>
   <p id="stand" class="klein" role="status" hidden></p>
+  <label id="werFeld" class="wer" hidden>Person<select id="werFilter"></select></label>
   <div id="filter" class="filter" role="group" aria-label="Rechnungen filtern" hidden></div>
   <ul id="liste" class="liste"></ul>
   <p id="keine" class="leer" hidden>Keine Rechnung in dieser Auswahl.</p>
@@ -56,6 +57,7 @@
     <div id="vorschau" class="vorschau"></div>
     <button type="button" id="ansehen" class="ansehen" hidden>Beleg ansehen</button>
     <p id="formHinweis" class="hinweis" role="alert" hidden></p>
+    <fieldset class="personen" id="personenFeld" hidden><legend>Für wen ist die Rechnung?</legend><div id="personen"></div></fieldset>
     <label>Rechnungssteller<input id="name" list="namen" autocomplete="off" required></label>
     <div id="vorschlaege" class="vorschlaege" aria-label="Weitere Treffer im Briefkopf"></div>
     <datalist id="namen"></datalist>
@@ -98,6 +100,9 @@
     <label>Krankenversicherung<input id="kasseName" autocomplete="off" maxlength="40"></label>
     <label class="haken"><input id="zweiteHaken" type="checkbox"> Zweite Stelle, zum Beispiel Beihilfe</label>
     <label id="zweiteFeld" hidden>Name der zweiten Stelle<input id="zweiteName" autocomplete="off" maxlength="40"></label>
+    <h3>Für wen sind die Rechnungen?</h3>
+    <label>Vornamen, mit Komma getrennt (freiwillig)<input id="personenNamen" autocomplete="off" placeholder="zum Beispiel Anna, Ben, Clara" maxlength="260"></label>
+    <p class="klein">Dann wählst du bei jeder Rechnung die Person aus und kannst danach filtern. Die Namen bleiben bei deinen Daten.</p>
     <h3>Wo sollen die Dateien liegen?</h3>
     <label class="wahl"><input type="radio" name="ort" value="teilen"><span><b>Selbst ablegen</b>Nach dem Speichern wählst du im Teilen-Menü den Ort, zum Beispiel iCloud Drive, OneDrive oder Google Drive. Am Computer landet alles in „Downloads“.</span></label>
     <label class="wahl"><input type="radio" name="ort" value="ordner" id="ortOrdner"><span><b>Fester Ordner, automatisch</b>Die Tabelle wird bei jeder Änderung aktualisiert. Auch ein Ordner in OneDrive, iCloud Drive oder Dropbox ist möglich.<em id="ordnerFehlt">Geht nur in Chrome oder Edge am Computer.</em></span></label>
@@ -124,6 +129,6 @@
     </div>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

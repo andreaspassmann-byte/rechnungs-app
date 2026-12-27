@@ -72,3 +72,12 @@ dialog.beleg{width:min(900px,100%)}
 .belegSeiten>div{border:1px solid var(--linie);border-radius:6px;margin-bottom:12px;overflow:auto;cursor:zoom-in;background:#fff}
 .belegSeiten canvas,.belegSeiten img{display:block;width:100%;height:auto}
 .belegSeiten .gross{cursor:zoom-out}.belegSeiten .gross>*{width:250%;max-width:none}
+.personen{border:0;padding:0;margin:0 0 13px;min-width:0}.personen legend{padding:0;font-size:.92rem;color:var(--matt);margin-bottom:4px}
+.personen div{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.personen label{position:relative;margin:0}.personen input{position:absolute;inset:0;opacity:0;margin:0;min-height:0;height:100%;cursor:pointer}
+.personen span{display:flex;align-items:center;justify-content:center;min-height:46px;border:1px solid var(--linie);border-radius:9px;color:var(--tinte);font-size:1rem;font-weight:600;padding:6px 8px;text-align:center;overflow-wrap:anywhere}
+.personen input:checked+span{background:var(--blau);border-color:var(--blau);color:var(--auf-blau)}.personen input:focus-visible+span{outline:3px solid var(--blau);outline-offset:2px}
+.person{margin:2px 0 0 22px;font-size:.92rem;color:var(--matt)}
+.wer{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+select{font:inherit;color:var(--tinte);background:var(--blatt);border:1px solid var(--linie);border-radius:9px;min-height:44px;padding:8px 12px;flex:1;min-width:0}
+

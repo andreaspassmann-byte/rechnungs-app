@@ -1,5 +1,5 @@
 // Ablage in einem frei gewählten Ordner (Chrome und Edge am Computer).
-import { zusammenfuehren } from './github.js?v=2';
+import { zusammenfuehren } from './github.js?v=3';
 export const moeglich = 'showDirectoryPicker' in window;
 const EXCEL = 'Rechnungen.xlsx', DATEN = 'Rechnungen-Sicherung.json', STAND = 'rechnungen.ordnerStand';
 
